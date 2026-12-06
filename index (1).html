@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tambola 1 to 100 - Pro Multiplayer</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
+        body { background: #090d16; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; }
+        .container { max-width: 1100px; width: 100%; background: #131c2e; padding: 20px; border-radius: 16px; border: 1px solid #23314d; box-shadow: 0 12px 30px rgba(0,0,0,0.6); }
+        h1 { text-align: center; color: #38bdf8; font-size: 2rem; margin-bottom: 4px; letter-spacing: 1px; }
+        .subtitle { text-align: center; color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; }
+        
+        .btn { padding: 12px 18px; border: none; border-radius: 10px; cursor: pointer; font-weight: 700; font-size: 1rem; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: #0284c7; color: white; }
+        .btn-primary:hover { background: #0369a1; }
+        .btn-success { background: #16a34a; color: white; }
+        .btn-success:hover { background: #15803d; }
+        .btn-warning { background: #d97706; color: white; }
+        .btn-danger { background: #dc2626; color: white; }
+        .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; transform: none; }
+
+        .card { background: #1e293b; padding: 16px; border-radius: 12px; margin-bottom: 14px; border: 1px solid #334155; }
+        .flex-center { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+        .hidden { display: none !important; }
+
+        input[type="text"], input[type="number"], select { padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 1rem; width: 100%; max-width: 320px; margin-bottom: 10px; }
+        .link-box { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+        .link-box input { flex: 1; max-width: none; margin: 0; color: #38bdf8; border-color: #0284c7; font-size: 0.9rem; }
+
+        /* FULLSCREEN ARENA MODE */
+        body.arena-active { padding: 0; overflow: hidden; background: #06090f; }
+        body.arena-active .container { max-width: 100vw; width: 100vw; height: 100vh; border-radius: 0; border: none; padding: 10px; display: flex; flex-direction: column; }
+
+        /* HOST FULLSCREEN GRID */
+        .host-arena { display: grid; grid-template-columns: 1.65fr 1fr; gap: 12px; height: 100%; width: 100%; }
+        .host-board-panel { background: #131c2e; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; border: 1px solid #23314d; }
+        .board-100 { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); gap: 5px; flex: 1; width: 100%; }
+        .b-cell { background: #0f172a; border: 1px solid #1e293b; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(0.95rem, 1.8vw, 1.45rem); color: #475569; transition: 0.2s; }
+        .b-cell.called { background: #facc15; color: #090d16; border-color: #eab308; box-shadow: 0 0 10px rgba(250, 204, 21, 0.35); }
+        .b-cell.latest { background: #ef4444; color: #ffffff; border-color: #f87171; transform: scale(1.05); z-index: 2; }
+
+        .host-side-panel { display: flex; flex-direction: column; gap: 10px; height: 100%; overflow: hidden; }
+        .host-num-box { background: #0f172a; border: 2px solid #38bdf8; border-radius: 12px; padding: 12px; text-align: center; }
+        .huge-num { font-size: clamp(3.5rem, 6vw, 5.5rem); font-weight: 900; color: #facc15; line-height: 1; margin: 4px 0; }
+        .host-winners-box { background: #131c2e; border: 1px solid #23314d; border-radius: 12px; padding: 12px; flex: 1; overflow-y: auto; }
+        .winners-list { list-style: none; margin-top: 8px; }
+        .winners-list li { background: #0f172a; padding: 8px 10px; margin-bottom: 6px; border-radius: 6px; border-left: 4px solid #16a34a; font-size: 0.95rem; display: flex; justify-content: space-between; }
+
+        /* PLAYER FULLSCREEN ARENA */
+        .player-arena { display: flex; flex-direction: column; justify-content: space-between; height: 100%; width: 100%; gap: 8px; }
+        .player-top-bar { display: flex; justify-content: space-between; align-items: center; background: #131c2e; padding: 8px 14px; border-radius: 10px; border: 1px solid #23314d; }
+        .player-current-box { background: #0f172a; border: 2px solid #facc15; border-radius: 12px; padding: 8px 16px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+        .player-big-num { font-size: clamp(3rem, 7vh, 4.5rem); font-weight: 900; color: #facc15; line-height: 1; }
+        
+        .ticket-wrapper { flex: 1; display: flex; flex-direction: column; justify-content: center; background: #f8fafc; padding: 8px; border-radius: 12px; border: 4px solid #0284c7; min-height: 0; }
+        .ticket-grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(3, 1fr); gap: 5px; height: 100%; width: 100%; }
+        .t-cell { background: #e2e8f0; color: #0f172a; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(1.1rem, 2.8vw, 2.1rem); cursor: pointer; user-select: none; position: relative; border: 2px solid #cbd5e1; transition: 0.1s; }
+        .t-cell.empty { background: #cbd5e1; border-color: #cbd5e1; cursor: default; }
+        .t-cell.crossed { background: #dc2626; color: #ffffff; border-color: #991b1b; }
+        .t-cell.crossed::after { content: '✖'; position: absolute; font-size: clamp(1.5rem, 3.5vw, 2.6rem); opacity: 0.65; }
+
+        .claims-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 6px; }
+        .claim-btn { background: #2563eb; color: white; padding: 10px 6px; border-radius: 8px; border: none; font-weight: 800; font-size: 0.85rem; cursor: pointer; text-align: center; }
+        .claim-btn:hover { background: #1d4ed8; }
+        .claim-btn.claimed { background: #16a34a; cursor: default; opacity: 0.9; }
+
+        /* TOAST NOTIFICATION */
+        #toast { visibility: hidden; min-width: 280px; max-width: 92%; background-color: #dc2626; color: #fff; text-align: center; border-radius: 10px; padding: 14px 18px; position: fixed; z-index: 9999; top: 20px; left: 50%; transform: translateX(-50%); font-weight: 800; font-size: 1rem; box-shadow: 0 8px 25px rgba(0,0,0,0.7); }
+        #toast.show { visibility: visible; }
+
+        @media (max-width: 768px) {
+            .host-arena { grid-template-columns: 1fr; grid-template-rows: 1.3fr 1fr; }
+            .huge-num { font-size: 2.8rem; }
+            .claims-bar { grid-template-columns: repeat(4, 1fr); }
+            .claim-btn { padding: 8px 4px; font-size: 0.75rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- HEADER (Hidden in Fullscreen Arena) -->
+    <div id="main-header">
+        <h1>TAMBOLA 1 TO 100</h1>
+        <div class="subtitle">Live Multiplayer & Fullscreen Arena</div>
+    </div>
+
+    <!-- 1. HOME SCREEN -->
+    <div id="home-screen" class="card flex-center">
+        <button class="btn btn-primary" onclick="showCreateRoom()">➕ Create Room (Host)</button>
+        <button class="btn btn-success" onclick="showJoinRoom()">🎟 Join a Room (Player)</button>
+    </div>
+
+    <!-- 2. CREATE ROOM SCREEN -->
+    <div id="create-modal" class="card hidden">
+        <h3 style="margin-bottom:8px;">Create Multiplayer Room</h3>
+        <p style="color:#94a3b8; font-size:0.9rem; margin-bottom:8px;">Kitne players khelenge? (2 to 50)</p>
+        <input type="number" id="max-players" value="10" min="2" max="50"><br>
+        <button class="btn btn-success" id="gen-room-btn" onclick="createRoom()">Generate Room & Link</button>
+        <button class="btn btn-danger" onclick="resetHome()">Cancel</button>
+    </div>
+
+    <!-- 3. JOIN ROOM SCREEN -->
+    <div id="join-modal" class="card hidden">
+        <h3 style="margin-bottom:10px;">Join Existing Room</h3>
+        <input type="text" id="join-code" placeholder="Room Code (e.g. TMB452)" style="text-transform: uppercase;"><br>
+        <input type="text" id="player-name" placeholder="Apna Naam Likhein *"><br>
+        <button class="btn btn-success" id="join-submit-btn" onclick="joinRoom()">Join & Get Ticket</button>
+        <button class="btn btn-danger" onclick="resetHome()">Cancel</button>
+    </div>
+
+    <!-- 4. HOST LOBBY (Before Start) -->
+    <div id="host-lobby" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+                <span style="background:#16a34a; padding:4px 8px; border-radius:5px; font-size:0.8rem; font-weight:bold;">● ROOM LIVE</span>
+                <h2 style="margin-top:6px;">ROOM CODE: <span id="host-room-code" style="color:#facc15;">----</span></h2>
+            </div>
+            <div>
+                <button class="btn btn-success" onclick="startGame()">▶ Start Game (Fullscreen)</button>
+                <button class="btn btn-danger" onclick="location.href=location.pathname">✖ Close</button>
+            </div>
+        </div>
+        <div class="link-box">
+            <input type="text" id="share-join-link" readonly value="Generating link...">
+            <button class="btn btn-primary" onclick="copyJoinLink()">📋 Copy Join Link</button>
+        </div>
+        <p style="font-size:0.85rem; color:#cbd5e1; margin-bottom:8px;">Players ko yeh link WhatsApp par bhejein. Start dabate hi sabhi ki screen Fullscreen ho jayegi aur 100% unique tickets lock ho jayenge.</p>
+        <div><b>Joined Players (<span id="player-count">0</span>/<span id="max-player-disp">10</span>):</b> <span id="player-list-text" style="color:#38bdf8;">Waiting for players...</span></div>
+    </div>
+
+    <!-- 5. HOST FULLSCREEN ARENA (After Start) -->
+    <div id="host-arena" class="host-arena hidden">
+        <div class="host-board-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-weight:bold; color:#38bdf8;">TAMBOLA BOARD (1 - 100)</span>
+                <span style="font-size:0.85rem; color:#94a3b8;">Called: <b id="called-count" style="color:#facc15;">0</b>/100</span>
+            </div>
+            <div class="board-100" id="tambola-board"></div>
+        </div>
+
+        <div class="host-side-panel">
+            <div class="host-num-box">
+                <div style="font-size:0.85rem; color:#94a3b8; text-transform:uppercase; letter-spacing:1px;">Current Number</div>
+                <div class="huge-num" id="host-current-num">--</div>
+                <div style="display:flex; justify-content:center; gap:6px; flex-wrap:wrap; margin-top:6px;">
+                    <button class="btn btn-primary" id="draw-btn" onclick="drawNumber()">🎲 Draw Number</button>
+                    <button class="btn btn-success" id="auto-btn" onclick="toggleAuto()">⏱ Auto (5s): OFF</button>
+                    <button class="btn btn-warning" onclick="speakNumber(lastCalled)">🔊</button>
+                </div>
+                <div style="margin-top:8px; display:flex; justify-content:center; gap:8px; align-items:center;">
+                    <select id="voice-lang" style="padding:6px; font-size:0.85rem; max-width:160px; margin:0;">
+                        <option value="hi-IN">Hindi (हिंदी)</option>
+                        <option value="en-IN">English (India)</option>
+                        <option value="mute">Mute</option>
+                    </select>
+                    <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="exitFullscreenAndReload()">Exit</button>
+                </div>
+            </div>
+
+            <div class="host-winners-box">
+                <h4 style="color:#facc15; border-bottom:1px solid #334155; padding-bottom:6px;">🏆 Live Winners List</h4>
+                <ul class="winners-list" id="host-winners-list">
+                    <li style="border-left-color:#475569; color:#94a3b8;">Abhi tak kisi ne claim nahi kiya hai.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. PLAYER LOBBY (Before Start) -->
+    <div id="player-lobby" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>👤 Player: <b id="lobby-player-name" style="color:#38bdf8;">-</b> | Room: <b id="lobby-room-code" style="color:#facc15;">-</b></div>
+            <button class="btn btn-warning" onclick="requestNewTicket()">🔀 Change Ticket</button>
+        </div>
+        <p style="color:#facc15; margin:10px 0; font-weight:bold;">⏳ Host ke game start karne ka intezaar karein... (Ticket 100% Unique hai)</p>
+        <div style="height:180px;" class="ticket-wrapper">
+            <div class="ticket-grid" id="lobby-ticket-preview"></div>
+        </div>
+    </div>
+
+    <!-- 7. PLAYER FULLSCREEN ARENA (After Start) -->
+    <div id="player-arena" class="player-arena hidden">
+        <div class="player-top-bar">
+            <div style="font-size:0.9rem;">👤 <b id="arena-player-name" style="color:#38bdf8;">-</b></div>
+            <div class="player-current-box">
+                <span style="font-size:0.85rem; color:#94a3b8; font-weight:bold;">CURRENT<br>NUMBER</span>
+                <span class="player-big-num" id="player-current-num">--</span>
+            </div>
+            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="enterFullScreen()">⛶ Fullscreen</button>
+        </div>
+
+        <div class="ticket-wrapper">
+            <div class="ticket-grid" id="player-ticket"></div>
+        </div>
+
+        <div class="claims-bar">
+            <button class="claim-btn" id="btn-early5" onclick="claimPrize('early5', 'Early Five')">⚡ Early Five</button>
+            <button class="claim-btn" id="btn-corners" onclick="claimPrize('corners', 'Corners')">📐 Corners</button>
+            <button class="claim-btn" id="btn-line1" onclick="claimPrize('line1', 'First Line')">1️⃣ First Line</button>
+            <button class="claim-btn" id="btn-line2" onclick="claimPrize('line2', 'Second Line')">2️⃣ Second Line</button>
+            <button class="claim-btn" id="btn-line3" onclick="claimPrize('line3', 'Third Line')">3️⃣ Third Line</button>
+            <button class="claim-btn" id="btn-full1" onclick="claimPrize('full1', 'Full House')">👑 Full House</button>
+            <button class="claim-btn" id="btn-full2" onclick="claimPrize('full2', 'Second House')">🥈 Second House</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast">Notification</div>
+
+<script>
+    let peer = null;
+    let hostConn = null;
+    let playerConns = [];
+    let role = null;
+    let roomCode = '';
+    let playerName = '';
+    let maxPlayers = 10;
+    let gameStarted = false;
+    let calledNumbers = [];
+    let lastCalled = null;
+    let autoInterval = null;
+    let ticketMatrix = [];
+    let crossedNumbers = new Set();
+    let connectedPlayers = [];
+    let issuedTicketSignatures = new Set();
+    let claims = {};
+
+    window.onload = function() {
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = params.get('room');
+        if (roomParam) {
+            showJoinRoom();
+            document.getElementById('join-code').value = roomParam.toUpperCase();
+        }
+    };
+
+    function showToast(msg, isSuccess = false) {
+        const toast = document.getElementById("toast");
+        toast.innerText = msg;
+        toast.style.backgroundColor = isSuccess ? "#16a34a" : "#dc2626";
+        toast.className = "show";
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => { toast.className = ""; }, 3000);
+    }
+
+    function enterFullScreen() {
+        const elem = document.documentElement;
+        if (elem.requestFullscreen) {
+            elem.requestFullscreen().catch(() => {});
+        } else if (elem.webkitRequestFullscreen) {
+            elem.webkitRequestFullscreen();
+        } else if (elem.msRequestFullscreen) {
+            elem.msRequestFullscreen();
+        }
+    }
+
+    function exitFullscreenAndReload() {
+        if (document.exitFullscreen && document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+        }
+        location.href = location.pathname;
+    }
+
+    function resetHome() {
+        document.getElementById('home-screen').classList.remove('hidden');
+        document.getElementById('create-modal').classList.add('hidden');
+        document.getElementById('join-modal').classList.add('hidden');
+    }
+
+    function showCreateRoom() {
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('create-modal').classList.remove('hidden');
+    }
+
+    function showJoinRoom() {
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('join-modal').classList.remove('hidden');
+    }
+
+    // ================= UNIQUE TICKET GENERATOR (HOST SIDE) =================
+    function createGuaranteedUniqueTicket() {
+        let matrix, signature;
+        let attempts = 0;
+        do {
+            matrix = Array.from({ length: 3 }, () => Array(10).fill(0));
+            let allNums = [];
+            for (let r = 0; r < 3; r++) {
+                let cols = [0,1,2,3,4,5,6,7,8,9].sort(() => 0.5 - Math.random()).slice(0, 5);
+                cols.forEach(c => {
+                    let min = c * 10 + 1;
+                    let max = (c + 1) * 10;
+                    let num;
+                    do {
+                        num = Math.floor(Math.random() * (max - min + 1)) + min;
+                    } while (matrix[0][c] === num || matrix[1][c] === num || matrix[2][c] === num);
+                    matrix[r][c] = num;
+                });
+            }
+            for (let c = 0; c < 10; c++) {
+                let colNums = [matrix[0][c], matrix[1][c], matrix[2][c]].filter(n => n > 0).sort((a,b) => a - b);
+                let idx = 0;
+                for (let r = 0; r < 3; r++) {
+                    if (matrix[r][c] > 0) {
+                        matrix[r][c] = colNums[idx++];
+                        allNums.push(matrix[r][c]);
+                    }
+                }
+            }
+            signature = allNums.sort((a,b) => a - b).join(',');
+            attempts++;
+        } while (issuedTicketSignatures.has(signature) && attempts < 500);
+
+        issuedTicketSignatures.add(signature);
+        return matrix;
+    }
+
+    // ================= HOST FUNCTIONS =================
+    function createRoom() {
+        if (typeof Peer === 'undefined') {
+            showToast("Internet connection check karein aur page refresh karein.");
+            return;
+        }
+        const btn = document.getElementById('gen-room-btn');
+        btn.disabled = true;
+        btn.innerText = "Creating Room...";
+
+        role = 'host';
+        maxPlayers = parseInt(document.getElementById('max-players').value) || 10;
+        roomCode = 'TMB' + Math.floor(100 + Math.random() * 900);
+        peer = new Peer('TAMBOLA_ROOM_' + roomCode);
+
+        peer.on('open', function() {
+            document.getElementById('create-modal').classList.add('hidden');
+            document.getElementById('host-lobby').classList.remove('hidden');
+            document.getElementById('host-room-code').innerText = roomCode;
+            document.getElementById('max-player-disp').innerText = maxPlayers;
+
+            const joinUrl = window.location.origin + window.location.pathname + '?room=' + roomCode;
+            document.getElementById('share-join-link').value = joinUrl;
+            initBoard();
+            showToast("Room live hai! Link copy karke players ko bhejein.", true);
+        });
+
+        peer.on('connection', function(conn) {
+            conn.on('data', function(data) { handleHostIncomingData(conn, data); });
+            conn.on('close', function() { playerConns = playerConns.filter(c => c !== conn); });
+        });
+
+        peer.on('error', function() {
+            showToast("Connection error! Dobara koshish karein.");
+            btn.disabled = false;
+            btn.innerText = "Generate Room & Link";
+        });
+    }
+
+    function copyJoinLink() {
+        const linkInput = document.getElementById('share-join-link');
+        linkInput.select();
+        linkInput.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(linkInput.value);
+        showToast("📋 Link Copy ho gaya! WhatsApp par share karein.", true);
+    }
+
+    function handleHostIncomingData(conn, data) {
+        if (data.type === 'JOIN_REQUEST') {
+            if (gameStarted) { conn.send({ type: 'JOIN_REJECTED', reason: 'Game pehle hi start ho chuka hai!' }); return; }
+            if (connectedPlayers.length >= maxPlayers) { conn.send({ type: 'JOIN_REJECTED', reason: 'Room full ho chuka hai!' }); return; }
+            
+            playerConns.push(conn);
+            connectedPlayers.push(data.name);
+            document.getElementById('player-count').innerText = connectedPlayers.length;
+            document.getElementById('player-list-text').innerText = connectedPlayers.join(', ');
+
+            const uniqueTicket = createGuaranteedUniqueTicket();
+            conn.send({ type: 'JOIN_ACCEPTED', roomCode, claims, ticket: uniqueTicket });
+        } 
+        else if (data.type === 'NEW_TICKET_REQUEST') {
+            if (gameStarted) return;
+            const newUniqueTicket = createGuaranteedUniqueTicket();
+            conn.send({ type: 'NEW_TICKET_ASSIGNED', ticket: newUniqueTicket });
+        }
+        else if (data.type === 'CLAIM_REQUEST') {
+            const { prizeKey, prizeTitle, winner } = data;
+            if (claims[prizeKey]) {
+                conn.send({ type: 'CLAIM_REJECTED', reason: prizeTitle + ' pehle hi ' + claims[prizeKey] + ' jeet chuke hain!' });
+                return;
+            }
+            if (prizeKey === 'full2' && !claims['full1']) {
+                conn.send({ type: 'CLAIM_REJECTED', reason: 'Pehle Full House claim hona zaroori hai!' });
+                return;
+            }
+            if (prizeKey === 'full2' && claims['full1'] === winner) {
+                conn.send({ type: 'CLAIM_REJECTED', reason: 'Aap pehle hi Full House jeet chuke hain!' });
+                return;
+            }
+
+            claims[prizeKey] = winner;
+            updateWinnersUI(claims);
+            broadcastToPlayers({ type: 'PRIZE_CLAIMED', prizeKey, prizeTitle, winner, claims });
+            showToast('🏆 ' + winner + ' ne ' + prizeTitle + ' jeet liya hai!', true);
+        }
+    }
+
+    function broadcastToPlayers(msg) {
+        playerConns.forEach(c => { if (c.open) c.send(msg); });
+    }
+
+    function initBoard() {
+        const board = document.getElementById('tambola-board');
+        board.innerHTML = '';
+        for (let i = 1; i <= 100; i++) {
+            const div = document.createElement('div');
+            div.className = 'b-cell';
+            div.id = 'board-' + i;
+            div.innerText = i;
+            board.appendChild(div);
+        }
+    }
+
+    function startGame() {
+        gameStarted = true;
+        enterFullScreen();
+        document.body.classList.add('arena-active');
+        document.getElementById('main-header').classList.add('hidden');
+        document.getElementById('host-lobby').classList.add('hidden');
+        document.getElementById('host-arena').classList.remove('hidden');
+
+        broadcastToPlayers({ type: 'GAME_STARTED' });
+        showToast("Game Start! Fullscreen Arena Active.", true);
+    }
+
+    function drawNumber() {
+        if (calledNumbers.length >= 100) {
+            showToast("Saare 100 numbers bole ja chuke hain!");
+            if (autoInterval) toggleAuto();
+            return;
+        }
+        if (lastCalled) {
+            const prevEl = document.getElementById('board-' + lastCalled);
+            if (prevEl) prevEl.classList.remove('latest');
+        }
+
+        let num;
+        do { num = Math.floor(Math.random() * 100) + 1; } while (calledNumbers.includes(num));
+        calledNumbers.push(num);
+        lastCalled = num;
+
+        document.getElementById('host-current-num').innerText = num;
+        document.getElementById('called-count').innerText = calledNumbers.length;
+        const cell = document.getElementById('board-' + num);
+        if (cell) {
+            cell.classList.add('called', 'latest');
+        }
+
+        broadcastToPlayers({ type: 'NUMBER_CALLED', num, called: calledNumbers });
+        speakNumber(num);
+    }
+
+    function toggleAuto() {
+        const btn = document.getElementById('auto-btn');
+        if (autoInterval) {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            btn.innerText = "⏱ Auto (5s): OFF";
+        } else {
+            drawNumber();
+            autoInterval = setInterval(drawNumber, 5000);
+            btn.innerText = "⏱ Auto (5s): ON";
+        }
+    }
+
+    function speakNumber(num) {
+        if (!num) return;
+        const lang = document.getElementById('voice-lang').value;
+        if (lang === 'mute') return;
+        window.speechSynthesis.cancel();
+        const msg = new SpeechSynthesisUtterance(num.toString());
+        msg.lang = lang;
+        msg.rate = 0.95;
+        window.speechSynthesis.speak(msg);
+    }
+
+    // ================= PLAYER FUNCTIONS =================
+    function joinRoom() {
+        const code = document.getElementById('join-code').value.trim().toUpperCase();
+        const name = document.getElementById('player-name').value.trim();
+        if (!code || !name) { showToast("Room Code aur Apna Naam dono likhein!"); return; }
+
+        const btn = document.getElementById('join-submit-btn');
+        btn.disabled = true;
+        btn.innerText = "Connecting...";
+        role = 'player';
+        roomCode = code;
+        playerName = name;
+        peer = new Peer();
+
+        peer.on('open', function() {
+            hostConn = peer.connect('TAMBOLA_ROOM_' + roomCode);
+            hostConn.on('open', function() { hostConn.send({ type: 'JOIN_REQUEST', name: playerName }); });
+            hostConn.on('data', function(data) { handlePlayerIncomingData(data); });
+            hostConn.on('close', function() { showToast("⚠️ Host se connection toot gaya hai!"); });
+        });
+
+        peer.on('error', function() {
+            showToast("❌ Room nahi mila! Host ka code check karein.");
+            btn.disabled = false;
+            btn.innerText = "Join & Get Ticket";
+        });
+    }
+
+    function requestNewTicket() {
+        if (gameStarted) return;
+        if (hostConn && hostConn.open) {
+            hostConn.send({ type: 'NEW_TICKET_REQUEST' });
+        }
+    }
+
+    function handlePlayerIncomingData(data) {
+        if (data.type === 'JOIN_REJECTED') {
+            showToast("❌ " + data.reason);
+            document.getElementById('join-submit-btn').disabled = false;
+            document.getElementById('join-submit-btn').innerText = "Join & Get Ticket";
+        } 
+        else if (data.type === 'JOIN_ACCEPTED') {
+            document.getElementById('join-modal').classList.add('hidden');
+            document.getElementById('player-lobby').classList.remove('hidden');
+            document.getElementById('lobby-player-name').innerText = playerName;
+            document.getElementById('lobby-room-code').innerText = roomCode;
+            ticketMatrix = data.ticket;
+            claims = data.claims || {};
+            updateWinnersUI(claims);
+            renderTicket('lobby-ticket-preview', false);
+            showToast("Room mein swagat hai! Aapka unique ticket taiyar hai.", true);
+        } 
+        else if (data.type === 'NEW_TICKET_ASSIGNED') {
+            ticketMatrix = data.ticket;
+            crossedNumbers.clear();
+            renderTicket('lobby-ticket-preview', false);
+            showToast("Naya unique ticket mil gaya!", true);
+        }
+        else if (data.type === 'GAME_STARTED') {
+            gameStarted = true;
+            enterFullScreen();
+            document.body.classList.add('arena-active');
+            document.getElementById('main-header').classList.add('hidden');
+            document.getElementById('player-lobby').classList.add('hidden');
+            document.getElementById('player-arena').classList.remove('hidden');
+            document.getElementById('arena-player-name').innerText = playerName;
+            renderTicket('player-ticket', true);
+            showToast("Game Start! Bole gaye numbers par click karke cross karein.", true);
+        } 
+        else if (data.type === 'NUMBER_CALLED') {
+            calledNumbers = data.called.map(Number);
+            document.getElementById('player-current-num').innerText = data.num;
+        } 
+        else if (data.type === 'PRIZE_CLAIMED') {
+            claims = data.claims;
+            updateWinnersUI(claims);
+            showToast('🏆 ' + data.winner + ' ne ' + data.prizeTitle + ' jeet liya hai!', true);
+        } 
+        else if (data.type === 'CLAIM_REJECTED') {
+            showToast("❌ " + data.reason);
+        }
+    }
+
+    function renderTicket(containerId, interactive) {
+        const grid = document.getElementById(containerId);
+        grid.innerHTML = '';
+        for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 10; c++) {
+                const val = Number(ticketMatrix[r][c]);
+                const cell = document.createElement('div');
+                if (val === 0) {
+                    cell.className = 't-cell empty';
+                } else {
+                    cell.className = 't-cell' + (crossedNumbers.has(val) ? ' crossed' : '');
+                    cell.innerText = val;
+                    if (interactive) {
+                        cell.onclick = () => toggleCrossNumber(val);
+                    }
+                }
+                grid.appendChild(cell);
+            }
+        }
+    }
+
+    function toggleCrossNumber(num) {
+        num = Number(num);
+        if (!gameStarted) {
+            showToast("⚠️ Pehle Host ko game start karne dein!");
+            return;
+        }
+        if (!calledNumbers.includes(num)) {
+            showToast('⚠️ WARNING: Number ' + num + ' abhi tak bola nahi gaya hai!');
+            return;
+        }
+        if (crossedNumbers.has(num)) {
+            crossedNumbers.delete(num);
+        } else {
+            crossedNumbers.add(num);
+        }
+        renderTicket('player-ticket', true);
+    }
+
+    // ================= FIXED CLAIM VALIDATION =================
+    function claimPrize(prizeKey, prizeTitle) {
+        if (!gameStarted) {
+            showToast("⚠️ Game abhi start nahi hua hai!");
+            return;
+        }
+        if (claims[prizeKey]) {
+            showToast('❌ Late ho gaye! ' + prizeTitle + ' pehle hi ' + claims[prizeKey] + ' jeet chuke hain.');
+            return;
+        }
+
+        // Extract clean numeric rows
+        const row0 = ticketMatrix[0].map(Number).filter(n => n > 0);
+        const row1 = ticketMatrix[1].map(Number).filter(n => n > 0);
+        const row2 = ticketMatrix[2].map(Number).filter(n => n > 0);
+        const all15 = [...row0, ...row1, ...row2];
+
+        // Verify all crossed numbers are actually valid called numbers
+        const validCrossed = Array.from(crossedNumbers).filter(n => all15.includes(n) && calledNumbers.includes(n));
+
+        let isValid = false;
+        if (prizeKey === 'early5') {
+            isValid = validCrossed.length >= 5;
+        } 
+        else if (prizeKey === 'corners') {
+            const topFirst = row0[0];
+            const topLast = row0[row0.length - 1];
+            const botFirst = row2[0];
+            const botLast = row2[row2.length - 1];
+            const corners = [topFirst, topLast, botFirst, botLast];
+            isValid = corners.every(n => validCrossed.includes(n));
+        } 
+        else if (prizeKey === 'line1') {
+            isValid = row0.length === 5 && row0.every(n => validCrossed.includes(n));
+        } 
+        else if (prizeKey === 'line2') {
+            isValid = row1.length === 5 && row1.every(n => validCrossed.includes(n));
+        } 
+        else if (prizeKey === 'line3') {
+            isValid = row2.length === 5 && row2.every(n => validCrossed.includes(n));
+        } 
+        else if (prizeKey === 'full1') {
+            isValid = all15.length === 15 && all15.every(n => validCrossed.includes(n));
+        } 
+        else if (prizeKey === 'full2') {
+            if (!claims['full1']) {
+                showToast("⚠️ Pehle 'Full House' claim hona zaroori hai!");
+                return;
+            }
+            if (claims['full1'] === playerName) {
+                showToast("⚠️ Aap pehle hi Full House jeet chuke hain!");
+                return;
+            }
+            isValid = all15.length === 15 && all15.every(n => validCrossed.includes(n));
+        }
+
+        if (!isValid) {
+            showToast('⚠️ Incomplete! Aapka ' + prizeTitle + ' abhi poora nahi hua hai. Numbers dhyan se cross karein.');
+            return;
+        }
+
+        if (hostConn && hostConn.open) {
+            hostConn.send({ type: 'CLAIM_REQUEST', prizeKey, prizeTitle, winner: playerName });
+        }
+    }
+
+    function updateWinnersUI(claimsObj) {
+        const titles = {
+            early5: '⚡ Early Five',
+            corners: '📐 Corners',
+            line1: '1️⃣ First Line',
+            line2: '2️⃣ Second Line',
+            line3: '3️⃣ Third Line',
+            full1: '👑 Full House',
+            full2: '🥈 Second House'
+        };
+
+        let html = '';
+        for (const [key, title] of Object.entries(titles)) {
+            if (claimsObj[key]) {
+                html += '<li><span><b>' + title + '</b></span><span style="color:#facc15; font-weight:bold;">' + claimsObj[key] + '</span></li>';
+                const btn = document.getElementById('btn-' + key);
+                if (btn) {
+                    btn.classList.add('claimed');
+                    btn.innerText = '✅ ' + title;
+                    btn.disabled = true;
+                }
+            }
+        }
+        if (html === '') {
+            html = '<li style="border-left-color:#475569; color:#94a3b8;">Abhi tak kisi ne claim nahi kiya hai.</li>';
+        }
+        const hostList = document.getElementById('host-winners-list');
+        if (hostList) hostList.innerHTML = html;
+    }
+</script>
+</body>
+</html>
